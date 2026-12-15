@@ -406,8 +406,11 @@ export class BydHub {
       return false;
     }
     if (runtime.kind === 'tower' && !this.reading?.towers) {
-      await this.refresh({ details: true }).catch(() => {});
-      if (!this.reading?.towers) {
+      const answered = await this.refresh({ details: true }).then(
+        () => true,
+        () => false,
+      );
+      if (answered && !this.reading?.towers) {
         // The read joined was one without the measurement.
         await this.refresh({ details: true }).catch(() => {});
       }
