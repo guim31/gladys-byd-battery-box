@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-15
+
 ### Added
 
 - BYD Battery-Box Premium HVS, HVM and HVL read locally from the BMU (port
@@ -28,4 +30,5 @@ the notes of the version's GitHub Release.
   button.
 - English, French, German and Spanish.
 
-[Unreleased]: https://github.com/guim31/gladys-byd-battery-box/commits/main
+[Unreleased]: https://github.com/guim31/gladys-byd-battery-box/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/guim31/gladys-byd-battery-box/releases/tag/v1.0.0
