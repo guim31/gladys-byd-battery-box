@@ -1,8 +1,8 @@
 {
-  "name": "gladys-integration-template-js",
+  "name": "gladys-byd-battery-box",
   "version": "1.0.0",
   "private": true,
-  "description": "Official starter template to build an external integration for Gladys Assistant with the JavaScript SDK.",
+  "description": "BYD Battery-Box HVS/HVM/HVL integration for Gladys Assistant: local reads from the BMU.",
   "type": "module",
   "main": "index.js",
   "scripts": {

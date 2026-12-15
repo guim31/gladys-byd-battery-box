@@ -31,16 +31,23 @@ pushing.
 ## Architecture
 
 ```
-index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
-src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
+index.js                          SDK wiring only (handlers live in src/app.js)
+src/app.js                        registers every SDK handler; the tests drive the same wiring
+src/hub.js                        state: config, last reading, devices, states, triggers, status
+src/poller.js                     the container's own timer (devices are should_poll: false)
+src/model.js                      the features of the battery and tower devices (keys are forever)
+src/byd/frames.js                 Modbus RTU frames over TCP: requests, CRC, response checks
+src/byd/client.js                 one read: one connection, one request at a time, closed at the end
+src/byd/decode.js                 decoding of the BMU answers (offsets of the whole frame)
+src/byd/errors.js                 BmuError codes (refused, unreachable, closed, timeout...)
+src/actions.js                    "Test the connection" and the "read_battery" scene action
+src/widgets.js                    the "battery" dashboard widget
+src/messages.js                   every text in en/fr/de/es (errors, bits, names, statuses)
 src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
-gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
-test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
+gladys-assistant-integration.json manifest
+docs/{en,fr,de,es}.md             user documentation, re-hosted by Gladys
+test/helpers/fakeBmu.js           a fake BMU on 127.0.0.1 (single client, measurement FIFO, faults)
+test/fixtures/byd.js              real frames captured on an HVS + frame builders
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```
 
@@ -259,3 +266,41 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
 - Docs `en`, `fr`, `de`, `es` avec les mêmes sections.
 - Chauffe, ouverture, sécurité : ne rien rendre pilotable « comme un thermostat » ou par un assistant
   vocal quand une erreur serait dangereuse (leçon d'OctoPrint).
+
+## BYD Battery-Box (cette intégration)
+
+**Protocole** (non publié par BYD ; relevés communautaires de Be Connect : ioBroker `bydhvs`, MIT,
+`docs/byd-hexstructure.md` et `lib/constants.js` ; Home Assistant `byd_hvs` et `python-bydhvs`,
+GPL-3.0, lus seulement)
+
+- BMU, port TCP **8080**, trames **Modbus RTU brutes sur TCP** (adresse 1, CRC-16/Modbus, pas d’en-tête
+  MBAP). Lectures en fonction 3, écriture en 16. Requêtes : `0x0000`×0x66 identité, `0x0500`×0x19
+  valeurs, `0x0010`×3 type ; détails : écriture `0x0550` = [n° de tour, 0x8100], attente, `0x0551`×1,
+  puis 4 lectures `0x0558`×0x41 (FIFO). Un test vérifie octet par octet les trames capturées.
+- Offsets **de la trame entière** (données à partir de l’octet 3), comme la doc communautaire. Totaux
+  d’énergie 32 bits **mot de poids faible d’abord** ; état /10 kWh, tour /1000 kWh.
+- Identité : 3ᵉ caractère du n° de série `'3'` = HVS, `'1'`/`'2'` = LVS ; octet 36 : quartet haut = tours
+  (0 sur les vieux firmwares → 1), bas = modules par tour. Type (octet 5 du registre 0x0010) : 0 HVL,
+  1 HVM, 2 HVS.
+- Courant positif en charge ; puissance = courant × tension de sortie (comme ioBroker et HA).
+- Seule la **1ʳᵉ page** de la mesure d’une tour est décodée (synthèse : extrêmes et n° de cellule,
+  équilibrage, SoC/SoH/courant/tension de la tour, mot d’état) ; les 3 suivantes sont lues pour vider la
+  FIFO comme Be Connect. Pas de fonctionnalité par cellule (jusqu’à 160 par tour : budget de
+  300 états/min).
+- Le mot d’état d’une tour (octets 59-60) est lu comme un champ de bits (liste de la communauté) : **non
+  vérifié** ; ioBroker et python-bydhvs le reconstituent de façon différente et approximative.
+
+**Pièges découverts**
+
+- La BMU ne sert **qu’un client** : une connexion par lecture, fermée à la fin (FIN, puis destruction
+  au bout d’1 s), et **1 s de battement** avant la suivante (sinon la BMU — et le faux — refusent la
+  nouvelle connexion). Toutes les lectures (minuteur, appareil ajouté, bouton, scène) passent par
+  `hub.refresh()`, qui partage la lecture en cours.
+- Pause de 200 ms avant chaque requête, 5 s de mesure par tour ; détails au plus toutes les 10 min
+  (ioBroker : toutes les 60 lectures par défaut).
+- `should_poll: false` sans `poll_frequency` : le conteneur décide seul du rythme (30 s à 10 min).
+- Catégorie `battery-storage` : cœur ≥ 5.2.0 → `gladys_version >=5.2.0`.
+- Un index (énergie chargée/déchargée) à 0 ou en baisse n’est pas publié.
+
+**Non vérifié faute de matériel** : tout le dialogue réel (délais, variantes de firmware), trames HVM et
+HVL (construites d’après la doc), mesure multi-tours, sens du mot d’état d’une tour.
