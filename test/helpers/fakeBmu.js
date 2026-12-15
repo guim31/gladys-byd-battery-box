@@ -27,8 +27,10 @@ const NAMES = {
  * @param {object} options.system frames (test/fixtures/byd.js system())
  * @param {Record<string, 'exception' | 'truncate' | 'silent' | 'close'>} [options.faults]
  *   by request name (info, status, type, startMeasure, measureStatus, measurePage)
+ * @param {string} [options.listen] address to listen on (another container in a Docker check)
+ * @param {number} [options.port] 0: any free port
  */
-export async function createFakeBmu({ system, faults = {} } = {}) {
+export async function createFakeBmu({ system, faults = {}, listen = '127.0.0.1', port = 0 } = {}) {
   const log = [];
   let active = 0;
   let maxActive = 0;
@@ -118,7 +120,7 @@ export async function createFakeBmu({ system, faults = {} } = {}) {
     });
   });
 
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise((resolve) => server.listen(port, listen, resolve));
 
   const fake = {
     host: '127.0.0.1',
