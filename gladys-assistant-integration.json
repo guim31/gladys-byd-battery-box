@@ -1,177 +1,506 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "BYD Battery-Box",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "BYD Battery-Box HVS, HVM and HVL read locally from the BMU: charge, health, power, cells, errors.",
+    "fr": "BYD Battery-Box HVS, HVM et HVL lues en local par la BMU : charge, santé, puissance, cellules.",
+    "de": "BYD Battery-Box HVS, HVM und HVL lokal über die BMU: Ladung, Zustand, Leistung, Zellen, Fehler.",
+    "es": "BYD Battery-Box HVS, HVM y HVL leídas en local por la BMU: carga, salud, potencia, celdas."
   },
   "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
-  "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
-  "transports": ["local", "cloud"],
+  "docker_image": "ghcr.io/guim31/gladys-byd-battery-box:1.0.0",
+  "gladys_version": ">=5.2.0",
+  "cover_image": "https://raw.githubusercontent.com/guim31/gladys-byd-battery-box/main/cover.png",
+  "categories": ["energy"],
+  "transports": ["local"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Getting started",
+        "fr": "Pour commencer",
+        "de": "Erste Schritte",
+        "es": "Para empezar"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "The integration reads your BYD Battery-Box on the local network, from its BMU (port 8080), as BYD's Be Connect tool does. Connect the BMU to your network (LAN port, fixed IP address), save its address, then add the battery from the Discovery tab. The BMU serves one client at a time: while Be Connect or another tool reads it, the integration waits for the next read.",
+        "fr": "L’intégration lit votre BYD Battery-Box sur le réseau local, par sa BMU (port 8080), comme l’outil Be Connect de BYD. Branchez la BMU sur votre réseau (port LAN, adresse IP fixe), enregistrez son adresse, puis ajoutez la batterie depuis l’onglet Découverte. La BMU ne sert qu’un client à la fois : pendant que Be Connect ou un autre outil la lit, l’intégration attend la lecture suivante.",
+        "de": "Die Integration liest deine BYD Battery-Box im lokalen Netz über ihre BMU (Port 8080), wie das Tool Be Connect von BYD. Verbinde die BMU mit deinem Netzwerk (LAN-Port, feste IP-Adresse), speichere ihre Adresse und füge die Batterie im Tab „Entdecken“ hinzu. Die BMU bedient nur einen Client gleichzeitig: Solange Be Connect oder ein anderes Tool sie liest, wartet die Integration auf die nächste Abfrage.",
+        "es": "La integración lee su BYD Battery-Box en la red local, a través de su BMU (puerto 8080), como la herramienta Be Connect de BYD. Conecte la BMU a su red (puerto LAN, dirección IP fija), guarde su dirección y añada la batería desde la pestaña Descubrimiento. La BMU solo atiende a un cliente a la vez: mientras Be Connect u otra herramienta la lee, la integración espera a la siguiente lectura."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://github.com/guim31/gladys-byd-battery-box/blob/main/docs/en.md#requirements",
+          "label": {
+            "en": "Connect the BMU",
+            "fr": "Brancher la BMU",
+            "de": "BMU verbinden",
+            "es": "Conectar la BMU"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
-      },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
-    },
-    {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
-      },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
-    },
-    {
-      "key": "unit",
+      "key": "language",
       "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
+      "label": {
+        "en": "Language of the feature names",
+        "fr": "Langue des noms de fonctionnalités",
+        "de": "Sprache der Funktionsnamen",
+        "es": "Idioma de los nombres de funciones"
+      },
+      "description": {
+        "en": "Also the language of the texts (errors, extreme cells). Gladys keeps the names given when a device is added.",
+        "fr": "Aussi la langue des textes (erreurs, cellules extrêmes). Gladys garde les noms donnés à l’ajout d’un appareil.",
+        "de": "Auch die Sprache der Texte (Fehler, Extremzellen). Gladys behält die Namen, die beim Hinzufügen eines Geräts vergeben werden.",
+        "es": "También el idioma de los textos (errores, celdas extremas). Gladys conserva los nombres dados al añadir un dispositivo."
+      },
       "required": false,
-      "default": "celsius",
+      "default": "fr",
       "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
+        {
+          "value": "en",
+          "label": { "en": "English", "fr": "Anglais", "de": "Englisch", "es": "Inglés" }
+        },
+        {
+          "value": "fr",
+          "label": { "en": "French", "fr": "Français", "de": "Französisch", "es": "Francés" }
+        },
+        {
+          "value": "de",
+          "label": { "en": "German", "fr": "Allemand", "de": "Deutsch", "es": "Alemán" }
+        },
+        {
+          "value": "es",
+          "label": { "en": "Spanish", "fr": "Espagnol", "de": "Spanisch", "es": "Español" }
+        }
       ]
     },
     {
-      "key": "poll_frequency",
-      "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "key": "host",
+      "type": "string",
+      "label": {
+        "en": "Address of the BMU",
+        "fr": "Adresse de la BMU",
+        "de": "Adresse der BMU",
+        "es": "Dirección de la BMU"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "IP address or host name of the BMU on your network. Give it a fixed IP in your router.",
+        "fr": "Adresse IP ou nom d’hôte de la BMU sur votre réseau. Donnez-lui une IP fixe dans votre box.",
+        "de": "IP-Adresse oder Hostname der BMU in deinem Netzwerk. Gib ihr im Router eine feste IP.",
+        "es": "Dirección IP o nombre de host de la BMU en su red. Asígnele una IP fija en su router."
+      },
+      "placeholder": {
+        "en": "e.g. 192.0.2.40",
+        "fr": "ex. 192.0.2.40",
+        "de": "z. B. 192.0.2.40",
+        "es": "p. ej. 192.0.2.40"
+      },
+      "required": true
+    },
+    {
+      "key": "port",
+      "type": "number",
+      "label": {
+        "en": "Port",
+        "fr": "Port",
+        "de": "Port",
+        "es": "Puerto"
+      },
+      "description": {
+        "en": "8080 on every BMU.",
+        "fr": "8080 sur toutes les BMU.",
+        "de": "8080 bei jeder BMU.",
+        "es": "8080 en todas las BMU."
       },
       "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
+      "default": 8080,
+      "min": 1,
+      "max": 65535
+    },
+    {
+      "key": "poll_interval",
+      "type": "select",
+      "label": {
+        "en": "Read interval",
+        "fr": "Intervalle de lecture",
+        "de": "Abfrageintervall",
+        "es": "Intervalo de lectura"
+      },
+      "description": {
+        "en": "How often the BMU is read. It stalls when asked too often: 30 seconds at least. Only the values that change are sent to Gladys.",
+        "fr": "Fréquence de lecture de la BMU. Elle se bloque si on l’interroge trop souvent : 30 secondes au moins. Seules les valeurs qui changent sont envoyées à Gladys.",
+        "de": "Wie oft die BMU gelesen wird. Die BMU blockiert bei zu häufigen Abfragen: mindestens 30 Sekunden. Nur geänderte Werte werden an Gladys gesendet.",
+        "es": "Frecuencia de lectura de la BMU. Se bloquea si se consulta demasiado a menudo: 30 segundos como mínimo. Solo se envían a Gladys los valores que cambian."
+      },
+      "required": false,
+      "default": "60",
+      "options": [
+        {
+          "value": "30",
+          "label": {
+            "en": "30 seconds",
+            "fr": "30 secondes",
+            "de": "30 Sekunden",
+            "es": "30 segundos"
+          }
+        },
+        {
+          "value": "60",
+          "label": { "en": "1 minute", "fr": "1 minute", "de": "1 Minute", "es": "1 minuto" }
+        },
+        {
+          "value": "120",
+          "label": { "en": "2 minutes", "fr": "2 minutes", "de": "2 Minuten", "es": "2 minutos" }
+        },
+        {
+          "value": "300",
+          "label": { "en": "5 minutes", "fr": "5 minutes", "de": "5 Minuten", "es": "5 minutos" }
+        },
+        {
+          "value": "600",
+          "label": {
+            "en": "10 minutes",
+            "fr": "10 minutes",
+            "de": "10 Minuten",
+            "es": "10 minutos"
+          }
+        }
+      ]
+    },
+    {
+      "key": "cell_details",
+      "type": "boolean",
+      "label": {
+        "en": "Tower and cell details",
+        "fr": "Détails des tours et des cellules",
+        "de": "Details zu Türmen und Zellen",
+        "es": "Detalles de torres y celdas"
+      },
+      "description": {
+        "en": "HVS and HVM: every 10 minutes, each tower measures its cells (balancing cells, extreme cells, BMS warnings); with several towers, one device per tower. Click Update in the Discovery tab after a change.",
+        "fr": "HVS et HVM : toutes les 10 minutes, chaque tour mesure ses cellules (cellules en équilibrage, cellules extrêmes, alertes BMS) ; avec plusieurs tours, un appareil par tour. Cliquez sur Mettre à jour dans l’onglet Découverte après un changement.",
+        "de": "HVS und HVM: Alle 10 Minuten misst jeder Turm seine Zellen (Zellen im Ausgleich, Extremzellen, BMS-Warnungen); bei mehreren Türmen ein Gerät pro Turm. Klicke nach einer Änderung im Tab „Entdecken“ auf Aktualisieren.",
+        "es": "HVS y HVM: cada 10 minutos, cada torre mide sus celdas (celdas en equilibrado, celdas extremas, avisos BMS); con varias torres, un dispositivo por torre. Pulse Actualizar en la pestaña Descubrimiento tras un cambio."
+      },
+      "required": false,
+      "default": true
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
-      "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
+      "key": "test_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
+      "description": {
+        "en": "Reads the BMU once with the saved address and says what it reports: model, serial number, firmware, towers, inverter, charge.",
+        "fr": "Lit une fois la BMU à l’adresse enregistrée et indique ce qu’elle annonce : modèle, n° de série, micrologiciel, tours, onduleur, charge.",
+        "de": "Liest die BMU einmal unter der gespeicherten Adresse und zeigt, was sie meldet: Modell, Seriennummer, Firmware, Türme, Wechselrichter, Ladung.",
+        "es": "Lee una vez la BMU en la dirección guardada e indica lo que comunica: modelo, n.º de serie, firmware, torres, inversor, carga."
+      },
+      "timeout_seconds": 60
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "battery_error",
+      "label": {
+        "en": "The BYD battery reports an error",
+        "fr": "La batterie BYD signale une erreur",
+        "de": "Die BYD-Batterie meldet einen Fehler",
+        "es": "La batería BYD indica un error"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "A new error appears in the BMU (temperature, overcurrent, cell imbalance, sensor fault...), with its text.",
+        "fr": "Une nouvelle erreur apparaît dans la BMU (température, surintensité, déséquilibre des cellules, capteur…), avec son texte.",
+        "de": "Ein neuer Fehler erscheint in der BMU (Temperatur, Überstrom, Zellungleichgewicht, Sensor…), mit seinem Text.",
+        "es": "Aparece un nuevo error en la BMU (temperatura, sobrecorriente, desequilibrio de celdas, sensor…), con su texto."
       },
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
-        },
-        {
-          "key": "target",
-          "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
-          "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
-          ]
+          "label": {
+            "en": "Battery (empty: any)",
+            "fr": "Batterie (vide : n’importe laquelle)",
+            "de": "Batterie (leer: beliebig)",
+            "es": "Batería (vacío: cualquiera)"
+          }
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "device_name",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Device name",
+            "fr": "Nom de l’appareil",
+            "de": "Gerätename",
+            "es": "Nombre del dispositivo"
+          }
+        },
+        {
+          "key": "error",
+          "type": "string",
+          "label": {
+            "en": "New error(s)",
+            "fr": "Nouvelle(s) erreur(s)",
+            "de": "Neue(r) Fehler",
+            "es": "Error(es) nuevo(s)"
+          }
+        },
+        {
+          "key": "errors",
+          "type": "string",
+          "label": {
+            "en": "All active errors",
+            "fr": "Toutes les erreurs actives",
+            "de": "Alle aktiven Fehler",
+            "es": "Todos los errores activos"
+          }
+        },
+        {
+          "key": "error_code",
+          "type": "number",
+          "label": {
+            "en": "Error code (bits)",
+            "fr": "Code d’erreur (bits)",
+            "de": "Fehlercode (Bits)",
+            "es": "Código de error (bits)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "bmu_unreachable",
+      "label": {
+        "en": "The BYD battery stops answering",
+        "fr": "La batterie BYD ne répond plus",
+        "de": "Die BYD-Batterie antwortet nicht mehr",
+        "es": "La batería BYD deja de responder"
+      },
+      "description": {
+        "en": "Two reads in a row failed (network, BMU off, another tool connected to it).",
+        "fr": "Deux lectures de suite ont échoué (réseau, BMU éteinte, autre outil connecté).",
+        "de": "Zwei Abfragen in Folge sind fehlgeschlagen (Netzwerk, BMU aus, anderes Tool verbunden).",
+        "es": "Dos lecturas seguidas han fallado (red, BMU apagada, otra herramienta conectada)."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Battery (empty: any)",
+            "fr": "Batterie (vide : n’importe laquelle)",
+            "de": "Batterie (leer: beliebig)",
+            "es": "Batería (vacío: cualquiera)"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "device_name",
+          "type": "string",
+          "label": {
+            "en": "Device name",
+            "fr": "Nom de l’appareil",
+            "de": "Gerätename",
+            "es": "Nombre del dispositivo"
+          }
+        },
+        {
+          "key": "error",
+          "type": "string",
+          "label": {
+            "en": "Error",
+            "fr": "Erreur",
+            "de": "Fehler",
+            "es": "Error"
+          }
+        }
+      ]
+    },
+    {
+      "key": "bmu_reachable",
+      "label": {
+        "en": "The BYD battery answers again",
+        "fr": "La batterie BYD répond de nouveau",
+        "de": "Die BYD-Batterie antwortet wieder",
+        "es": "La batería BYD vuelve a responder"
+      },
+      "description": {
+        "en": "A BMU that had stopped answering is read again.",
+        "fr": "Une BMU qui ne répondait plus est lue de nouveau.",
+        "de": "Eine BMU, die nicht mehr antwortete, wird wieder gelesen.",
+        "es": "Una BMU que había dejado de responder vuelve a leerse."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Battery (empty: any)",
+            "fr": "Batterie (vide : n’importe laquelle)",
+            "de": "Batterie (leer: beliebig)",
+            "es": "Batería (vacío: cualquiera)"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "device_name",
+          "type": "string",
+          "label": {
+            "en": "Device name",
+            "fr": "Nom de l’appareil",
+            "de": "Gerätename",
+            "es": "Nombre del dispositivo"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "read_battery",
+      "label": {
+        "en": "Read the BYD battery",
+        "fr": "Lire la batterie BYD",
+        "de": "BYD-Batterie lesen",
+        "es": "Leer la batería BYD"
       },
-      "timeout_seconds": 15,
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ],
+      "description": {
+        "en": "Reads the BMU now and gives its values to the next actions of the scene (e.g. a message with the charge).",
+        "fr": "Lit la BMU maintenant et donne ses valeurs aux actions suivantes de la scène (par ex. un message avec la charge).",
+        "de": "Liest die BMU jetzt und gibt ihre Werte an die nächsten Aktionen der Szene weiter (z. B. eine Nachricht mit der Ladung).",
+        "es": "Lee la BMU ahora y pasa sus valores a las siguientes acciones de la escena (p. ej. un mensaje con la carga)."
+      },
+      "timeout_seconds": 60,
       "outputs": [
         {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "key": "soc",
+          "type": "number",
+          "label": {
+            "en": "State of charge (%)",
+            "fr": "État de charge (%)",
+            "de": "Ladezustand (%)",
+            "es": "Estado de carga (%)"
+          }
+        },
+        {
+          "key": "soh",
+          "type": "number",
+          "label": {
+            "en": "State of health (%)",
+            "fr": "État de santé (%)",
+            "de": "Gesundheitszustand (%)",
+            "es": "Estado de salud (%)"
+          }
+        },
+        {
+          "key": "power",
+          "type": "number",
+          "label": {
+            "en": "Power (W, + charge, − discharge)",
+            "fr": "Puissance (W, + charge, − décharge)",
+            "de": "Leistung (W, + Laden, − Entladen)",
+            "es": "Potencia (W, + carga, − descarga)"
+          }
+        },
+        {
+          "key": "temperature_max",
+          "type": "number",
+          "label": {
+            "en": "Highest temperature (°C)",
+            "fr": "Température max (°C)",
+            "de": "Höchsttemperatur (°C)",
+            "es": "Temperatura máx. (°C)"
+          }
+        },
+        {
+          "key": "cell_voltage_spread",
+          "type": "number",
+          "label": {
+            "en": "Cell voltage spread (mV)",
+            "fr": "Écart de tension des cellules (mV)",
+            "de": "Zellspannungsdifferenz (mV)",
+            "es": "Diferencia de tensión de celdas (mV)"
+          }
+        },
+        {
+          "key": "errors",
+          "type": "string",
+          "label": {
+            "en": "Errors",
+            "fr": "Erreurs",
+            "de": "Fehler",
+            "es": "Errores"
+          }
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "battery",
+      "label": {
+        "en": "BYD battery",
+        "fr": "Batterie BYD",
+        "de": "BYD-Batterie",
+        "es": "Batería BYD"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "Charge, power and temperature live, direction, errors and cell spread.",
+        "fr": "Charge, puissance et température en direct, sens, erreurs et écart des cellules.",
+        "de": "Ladung, Leistung und Temperatur live, Richtung, Fehler und Zellspannungsdifferenz.",
+        "es": "Carga, potencia y temperatura en directo, sentido, errores y diferencia de celdas."
+      },
+      "icon": "battery-charging",
+      "settings": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Battery or tower (empty: the battery)",
+            "fr": "Batterie ou tour (vide : la batterie)",
+            "de": "Batterie oder Turm (leer: die Batterie)",
+            "es": "Batería o torre (vacío: la batería)"
+          }
+        },
+        {
+          "key": "show_temperature",
+          "type": "boolean",
+          "label": {
+            "en": "Show the temperature",
+            "fr": "Afficher la température",
+            "de": "Temperatur anzeigen",
+            "es": "Mostrar la temperatura"
+          },
+          "default": true
+        },
+        {
+          "key": "show_cells",
+          "type": "boolean",
+          "label": {
+            "en": "Show the cell spread",
+            "fr": "Afficher l’écart des cellules",
+            "de": "Zellspannungsdifferenz anzeigen",
+            "es": "Mostrar la diferencia de celdas"
+          },
+          "default": true
+        }
+      ]
     }
   ]
 }

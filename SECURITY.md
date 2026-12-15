@@ -30,6 +30,16 @@ Gladys before reporting a problem.
 
 In scope: the code of this repository and the Docker image it publishes.
 
+What the integration handles:
+
+- **No secret**: the BMU has no password, the configuration holds its address,
+  its port and the reading options only.
+- **Nothing stored in `/data`**: the last reading stays in memory.
+- **Network**: one TCP connection to the BMU (port 8080, local network), opened
+  for each read and closed at the end, and the connection to Gladys. No
+  internet access, no cloud. The only write sent to the BMU is the start of the
+  cell measurement, as BYD's Be Connect tool sends it; no setting is changed.
+
 Out of scope: Gladys Assistant itself (see its
 [security policy](https://github.com/GladysAssistant/Gladys/security/policy)),
-and the third-party services and devices the integration talks to.
+and the BMU and its firmware.

@@ -1,61 +1,207 @@
-# Demo Devices Template
+# BYD Battery-Box
 
-This is the user documentation of the integration. Gladys re-hosts this file
-and shows a permanent **Documentation** link to it in the Configuration screen
-(in the user's language, with English as the fallback) — it is when
-configuring that the user needs it most. Keep the short onboarding hints in
-the `section` blocks of the manifest `config_schema`; put the long
-step-by-step (screenshots, troubleshooting…) here.
+Reads a **BYD Battery-Box Premium HVS, HVM or HVL** on the local network, from
+its **BMU** (the Battery Management Unit on top of the tower), the way BYD's
+**Be Connect** tool does. No cloud, no account: charge, health, power,
+voltages, temperatures, extreme cells, energy totals and errors appear in
+Gladys as a device.
 
-## What you get
+> **Developed without the hardware: feedback welcome.** The protocol of the
+> BMU is not public: the integration follows what the community captured from
+> Be Connect (ioBroker and Home Assistant integrations, used on many systems)
+> and is tested against a simulated BMU built from those captures, not against
+> a real one. Please report what works and what does not in the
+> [issues](https://github.com/guim31/gladys-byd-battery-box/issues), with the
+> result of the **Test the connection** button.
 
-Six demo devices show up after installation: a weather station (real data
-from Open-Meteo), a switch, a dimmable light, a smart plug with power
-metering, a motion sensor and a camera.
+This integration is not affiliated with BYD Company Ltd. BYD, Battery-Box and
+Be Connect are trademarks of their owners.
+
+## What it does
+
+- **One device for the battery**: state of charge, state of health, energy
+  remaining (charge × nominal capacity), charge and discharge power, current,
+  voltage and output voltage, highest and lowest cell voltage and their spread,
+  highest, lowest and battery temperature, energy charged and discharged
+  (cumulative indexes), number of modules, errors reported by the BMU.
+- **Tower and cell details** (HVS and HVM, on by default): every 10 minutes,
+  each tower measures its cells. With one tower, the battery device gets the
+  number of balancing cells, the extreme cells (voltage and number) and the BMS
+  warnings. With several towers (up to 3), **each tower is its own device**:
+  charge, health, voltage, current, extreme cell voltages and their spread,
+  temperatures, balancing cells, extreme cells and BMS warnings.
+- **Read only**: the integration commands nothing.
+- A **dashboard widget**, **scene triggers** (new error, BMU lost, BMU back)
+  and a **scene action** (read the battery now).
+
+## Requirements
+
+- A BYD Battery-Box Premium **HVS**, **HVM** or **HVL** (the LVS answers the
+  same requests but is not the target: the basic values should work, without
+  cell details).
+- Gladys Assistant **5.2.0** or later.
+- The BMU on your local network, reachable from Gladys.
+
+### Connect the BMU
+
+The BMU has an Ethernet port. Out of the factory it uses the address
+192.168.16.254, the one Be Connect expects when you plug your computer
+directly into it. To read it from Gladys:
+
+1. Connect the BMU to your network, or set it up with Be Connect so that it
+   takes an address of your network (your installer may have done it already).
+2. Give it a **fixed IP address** (a DHCP reservation in your router).
+3. Check that Gladys reaches it: **Test the connection** in the integration
+   settings says what the BMU reports.
+
+### One client at a time
+
+The BMU serves **one client at a time** and stalls when asked too often. The
+integration opens one connection per read, sends one request at a time and
+closes the connection at the end: between two reads, Be Connect or another tool
+can connect. A read that finds the BMU busy fails quietly; the next one tries
+again. Do not run two home automation systems reading it at short intervals.
 
 ## Configuration
 
-1. Open the **Configuration** tab of the integration.
-2. Set the **latitude** and **longitude** the demo weather station should
-   observe (they default to Paris), and pick your temperature unit.
-   The **refresh interval** sets how often the weather station and the
-   plug's power are read: every 5 minutes by default, every minute at most.
-3. Save: the devices appear in the **Discovery** tab, ready to be added.
+| Field                  | Default  | What it is                                                       |
+| ---------------------- | -------- | ---------------------------------------------------------------- |
+| Language               | French   | Language of the feature names and texts (errors, extreme cells). |
+| Address of the BMU     | —        | IP address or host name of the BMU.                              |
+| Port                   | 8080     | 8080 on every BMU.                                               |
+| Read interval          | 1 minute | 30 seconds to 10 minutes. The BMU stalls when asked too often.   |
+| Tower and cell details | On       | HVS and HVM: the towers measure their cells every 10 minutes.    |
 
-The **Prefer the local connection** toggle drives the demo plug: it reports
-the channel it actually uses as a badge (local or cloud), with an orange dot
-when it runs degraded (local refused, cloud fallback).
+Save, then add the devices from the **Discovery** tab. After changing the
+language or the details setting, click **Update** in the Discovery tab: Gladys
+keeps the names and features a device was added with.
+
+## Devices
+
+### The battery
+
+| Feature                         | Unit | Notes                                                      |
+| ------------------------------- | ---- | ---------------------------------------------------------- |
+| State of charge                 | %    |                                                            |
+| State of health                 | %    |                                                            |
+| Energy remaining                | kWh  | Charge × nominal capacity (modules × 2.56, 2.76 or 4 kWh). |
+| Charge power, discharge power   | W    | Current × output voltage, one of the two is 0.             |
+| Current                         | A    | Positive while charging, negative while discharging.       |
+| Voltage, output voltage         | V    |                                                            |
+| Highest and lowest cell voltage | V    | To the hundredth of a volt.                                |
+| Cell voltage spread             | mV   | A growing spread points to a drifting cell.                |
+| Temperatures                    | °C   | Highest, lowest, battery.                                  |
+| Energy charged, discharged      | kWh  | Cumulative totals of the BMU.                              |
+| Modules                         | —    | All towers.                                                |
+| Error, errors                   | —    | 1 when the BMU reports an error, and their list.           |
+
+The device is named after the model, e.g. **BYD Battery-Box HVS 10.2**: the
+line and the nominal capacity (modules × module energy). Its parameters hold
+the serial number, the firmware of the BMU and the BMS, the towers and modules,
+the inverter set in the BMU and the grid mode.
+
+### Each tower
+
+With the details on, the measurement of a tower gives: charge and health of
+the tower, its voltage and current, its highest and lowest cell voltage (to the
+millivolt) and their spread, its highest and lowest temperature, the number of
+**balancing cells**, the **extreme cells** as a text (e.g. "max 3.352 V (cell
+12), min 3.307 V (cell 7)") and the **BMS warnings** (1 when the tower reports
+one, and their list). One device per tower when there are several; with one
+tower, the last four join the battery.
+
+One voltage per cell is not published: up to 160 cells per tower would make
+hundreds of features, beyond the 300 states a minute Gladys accepts.
+
+## Energy tracking
+
+The energy charged and discharged are published as battery indexes
+(`battery-storage`), which Gladys does not count as consumption. An index that
+reads 0 or goes down (a reading glitch) is ignored.
 
 ## Actions
 
-- **Test the weather provider** — performs a live request to Open-Meteo and
-  shows the current temperature and humidity under the button.
-- **Identify a device** — pick one of your devices in the list and it will
-  signal itself (the demo light "blinks" in the logs).
+**Test the connection** (integration settings) reads the BMU once with the
+saved address and says what it reports: model, serial number, firmware, towers
+and modules, inverter, charge, health and power, and the errors if any. A
+failure says why in red (refused, unreachable, busy, no answer).
 
-## Scenes
+## Dashboard widget
 
-The integration adds its own cards to the scene editor (Gladys 5.1 or
-later), under the **Integrations** category:
+**BYD battery**: the charge as a gauge, the charge and discharge power and the
+highest temperature as live tiles, and a status with the direction (charging or
+discharging and the power), the errors, the BMS warnings, the cell spread and,
+when it does not answer, the BMU. Settings: the device (the battery, or a tower
+when there are several) and two switches to hide the temperature tile and the
+cell spread.
 
-- **Motion detected** (trigger) — starts the scene when a demo motion sensor
-  sees something move. Optionally pick the sensor and what moved (person,
-  animal); left empty, any detection matches. The following actions can
-  read what moved with `{{triggerEvent.data.target}}`.
-- **Identify a device** (action) — makes the chosen device signal itself.
-  It returns whether the device could signal itself, so the following
-  actions can depend on it.
+## Scene triggers
 
-## Dashboard
+- **The BYD battery reports an error**: a new error appears in the BMU.
+  Variables: device name, new error(s), all active errors, error code. An error
+  already there when the integration starts does not fire it.
+- **The BYD battery stops answering**: two reads in a row failed. Variables:
+  device name, error.
+- **The BYD battery answers again**: a BMU that had stopped answering is read
+  again.
 
-Add the **Demo status** widget to a dashboard: it shows the live
-temperature of the weather station and the power of the office plug, the
-connection the plug currently uses (orange when degraded) and the observed
-location. Its **Identify the light** button makes the demo light signal
-itself.
+## Scene actions
+
+**Read the BYD battery** reads the BMU now and gives the next actions of the
+scene its values: state of charge, state of health, power (W, positive while
+charging), highest temperature, cell voltage spread and errors.
+
+## Scene examples
+
+- Every evening at 10 pm: **Read the BYD battery**, then if its state of
+  charge is below 20 %, send a message with it.
+- **The BYD battery reports an error**: send a message with the error.
+- **The BYD battery stops answering** for the night: a reminder to check the
+  network or the BMU.
+
+## Refresh and protocol rules
+
+- The container reads the BMU itself, at the configured interval (30 s at
+  least); the devices are published with `should_poll: false`: Gladys never
+  polls the BMU.
+- One TCP connection per read, port 8080, one request at a time with a pause
+  of 200 ms, closed at the end. Requests and answers are Modbus RTU frames
+  (unit 1, CRC checked).
+- The tower measurement writes a start command to the BMU, waits 5 seconds per
+  tower, then reads the result, as Be Connect does. It runs at most every 10
+  minutes.
+- Only the values that change are sent to Gladys, plus an unchanged value
+  every 6 hours.
 
 ## Troubleshooting
 
-The integration logs everything it does: check the integration logs from the
-Gladys UI (or `docker logs` on the host) with `LOG_LEVEL=debug` for the full
-detail.
+- **Connection refused**: wrong port (8080), or the BMU is restarting.
+- **Unreachable**: wrong address, or the BMU is not on the network of Gladys.
+- **The BMU closed the connection / does not answer**: Be Connect or another
+  tool is connected to it. Close it, the next read will work.
+- **The BMU is busy**: a firmware update or another client; it passes.
+- **Unexpected answer**: the device at this address is not a BYD BMU, or its
+  firmware answers differently: please open an issue with the log
+  (`LOG_LEVEL=debug`).
+- **No tower device**: the details are off, the battery is an HVL or an LVS,
+  or there is one tower (its details are then on the battery device).
+
+## Limits
+
+- Developed without the hardware: the register map comes from community
+  captures of Be Connect, not from BYD.
+- The meaning of the tower state word (BMS warnings) is the community's
+  reading; a warning that seems wrong is worth an issue.
+- HVL and LVS: no cell details (their cell layout is not known).
+- 5-module HVS towers (160 cells): the extremes and the warnings cover the
+  tower, as the BMU sums them up.
+- No command: the BMU settings stay in Be Connect.
+
+## Credits
+
+The protocol knowledge comes from the ioBroker adapter
+[bydhvs](https://github.com/christianh17/ioBroker.bydhvs) (MIT), whose real
+frames are used in the tests, and from the Home Assistant integration
+[byd_hvs](https://github.com/bbr111/byd_hvs) and its library
+[bydhvs](https://github.com/bbr111/python-bydhvs) (GPL-3.0, read for the
+protocol only, no code taken).

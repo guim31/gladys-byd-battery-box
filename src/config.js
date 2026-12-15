@@ -1,45 +1,72 @@
 // -----------------------------------------------------------------------------
-// Integration configuration.
+// Integration configuration. DEFAULT_CONFIG mirrors the `default` values of
+// the manifest (test/manifest.test.js checks both sides).
 //
-// The configuration is filled in by the user in Gladys, from the `config_schema`
-// declared in `gladys-assistant-integration.json`. The SDK fetches it for you
-// (`gladys.getConfig()`) and notifies you of every change through
-// `gladys.onConfigUpdated()`.
-//
-// This module only provides defaults and normalizes the received object, so the
-// rest of the code never has to deal with `undefined`.
+// One BYD Battery-Box per integration: the address of its BMU (the box on top
+// of the tower that talks to the inverter and to Be Connect), its port (8080),
+// the read interval and whether the towers measure their cells.
 // -----------------------------------------------------------------------------
 
-// Defaults: they MUST stay consistent with the `default` values declared in the
-// `config_schema` of the manifest.
+import { DEFAULT_LANGUAGE, LANGUAGES } from './i18n.js';
+
+/** Seconds between two reads: 30 s at least, the BMU stalls when asked too fast. */
+export const POLL_INTERVALS = ['30', '60', '120', '300', '600'];
+
 export const DEFAULT_CONFIG = {
-  latitude: 48.8566, // Paris
-  longitude: 2.3522,
-  unit: 'celsius', // 'celsius' | 'fahrenheit'
-  // Seconds between two reads of the polled sensors. Gladys polls at most once
-  // a minute: slower intervals are applied by skipping polls (see
-  // createPoller in src/devices/index.js).
-  poll_frequency: 300,
-  // Reserved key (NOT in config_schema): because the manifest declares both
-  // 'local' and 'cloud' in its `transports` field, Gladys shows a standard
-  // "Prefer the local connection" toggle and sends the user's choice here.
-  // Read-only for the integration; defaults to true.
-  GLADYS_PREFER_LOCAL: true,
+  language: DEFAULT_LANGUAGE,
+  host: '',
+  port: 8080,
+  poll_interval: '60',
+  cell_details: true,
 };
 
 /**
- * Merge the user config with the defaults.
+ * Merge the user config with the defaults, with the right types.
  * @param {Record<string, unknown>} raw config returned by the SDK
  */
 export function normalizeConfig(raw = {}) {
-  return {
-    ...DEFAULT_CONFIG,
-    ...raw,
-    // Force the types: config may arrive as strings from a form.
-    latitude: Number(raw.latitude ?? DEFAULT_CONFIG.latitude),
-    longitude: Number(raw.longitude ?? DEFAULT_CONFIG.longitude),
-    poll_frequency: Number(raw.poll_frequency ?? DEFAULT_CONFIG.poll_frequency),
-    // The preference is a boolean; anything but an explicit false means true.
-    GLADYS_PREFER_LOCAL: raw.GLADYS_PREFER_LOCAL !== false,
-  };
+  const config = { ...DEFAULT_CONFIG };
+  for (const [key, value] of Object.entries(raw ?? {})) {
+    // An emptied field arrives as null or "": keep the default.
+    if (value !== null && value !== undefined && value !== '') {
+      config[key] = value;
+    }
+  }
+  if (!LANGUAGES.includes(config.language)) {
+    config.language = DEFAULT_LANGUAGE;
+  }
+  config.poll_interval = String(config.poll_interval);
+  if (!POLL_INTERVALS.includes(config.poll_interval)) {
+    config.poll_interval = DEFAULT_CONFIG.poll_interval;
+  }
+  config.host = String(config.host).trim();
+  config.cell_details = config.cell_details === true || config.cell_details === 'true';
+  return config;
+}
+
+/** Milliseconds between two reads. */
+export function pollIntervalMs(config) {
+  return Number(config.poll_interval) * 1000;
+}
+
+/**
+ * The BMU to read, or why there is none.
+ * @param {object} config normalized
+ * @returns {{ target: { host: string, port: number } | null, error: string | null }}
+ *   error: a key of STATUS (src/messages.js)
+ */
+export function readTarget(config) {
+  const host = config.host;
+  if (host === '') {
+    return { target: null, error: 'notConfigured' };
+  }
+  // A host name or an IPv4 address: no scheme, no port, no credentials.
+  if (!/^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/.test(host)) {
+    return { target: null, error: 'badHost' };
+  }
+  const port = Number(config.port);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    return { target: null, error: 'badPort' };
+  }
+  return { target: { host, port }, error: null };
 }
