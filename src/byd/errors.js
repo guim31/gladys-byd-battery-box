@@ -20,6 +20,8 @@ export const BMU_ERROR_CODES = [
   'truncated',
   'exception',
   'badFrame',
+  // Not from the BMU: a bug of the integration (its text says to look at the log).
+  'internal',
 ];
 
 export class BmuError extends Error {

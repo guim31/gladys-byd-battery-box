@@ -51,6 +51,12 @@ export const BMU_ERRORS = {
     de: 'die BMU ist beschäftigt (anderer Client oder Firmware-Update): neuer Versuch bei der nächsten Abfrage',
     es: 'la BMU está ocupada (otro cliente o una actualización): nuevo intento en la próxima lectura',
   },
+  internal: {
+    en: 'internal error of the integration, see its log',
+    fr: 'erreur interne de l’intégration, voir son journal',
+    de: 'interner Fehler der Integration, siehe ihr Log',
+    es: 'error interno de la integración, consulte su registro',
+  },
   badFrame: {
     en: 'the BMU sent an unexpected answer: is it a BYD Battery-Box HVS, HVM or HVL?',
     fr: 'la BMU a envoyé une réponse inattendue : est-ce bien une BYD Battery-Box HVS, HVM ou HVL ?',
@@ -59,9 +65,9 @@ export const BMU_ERRORS = {
   },
 };
 
-/** The text of a failure (a BmuError, or anything else). */
+/** The text of a failure (a BmuError, or anything else: an error of the integration itself). */
 export function bmuErrorText(err) {
-  return BMU_ERRORS[err?.code] ?? BMU_ERRORS.badFrame;
+  return BMU_ERRORS[err?.code] ?? BMU_ERRORS.internal;
 }
 
 /** The connection status of the Configuration screen. */
@@ -231,7 +237,7 @@ export const WARNING_BITS = [
     en: 'Hardware charge overcurrent',
     fr: 'Surintensité de charge matérielle',
     de: 'Hardware-Überstrom beim Laden',
-    es: 'Sobrecorriente de carga de hardware',
+    es: 'Sobrecorriente de carga del hardware',
   },
   {
     en: 'Short circuit',
@@ -411,8 +417,8 @@ export const ACTION_TEXT = {
   values: {
     en: (soc, soh, power) => `Charge ${soc} %, health ${soh} %, power ${power} W.`,
     fr: (soc, soh, power) => `Charge ${soc} %, santé ${soh} %, puissance ${power} W.`,
-    de: (soc, soh, power) => `Ladung ${soc} %, Gesundheit ${soh} %, Leistung ${power} W.`,
-    es: (soc, soh, power) => `Carga ${soc} %, salud ${soh} %, potencia ${power} W.`,
+    de: (soc, soh, power) => `Ladung ${soc} %, Gesundheitszustand ${soh} %, Leistung ${power} W.`,
+    es: (soc, soh, power) => `Carga ${soc} %, estado de salud ${soh} %, potencia ${power} W.`,
   },
   errors: {
     en: (list) => `Errors: ${list}.`,

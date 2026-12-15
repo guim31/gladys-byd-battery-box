@@ -28,6 +28,10 @@ export const TRIGGERS = {
 export const DETAILS_PERIOD_MS = 10 * 60 * 1000;
 /** Failures in a row before the BMU is said unreachable (one failure is often another client). */
 export const UNREACHABLE_AFTER = 2;
+/** A failed tower measurement is tried again after this long. */
+export const DETAILS_RETRY_MS = 2 * 60 * 1000;
+/** A cumulative index lower than the last one is accepted when it stays so this many reads in a row (a counter reset). */
+const INDEX_DROP_READS = 3;
 /** An unchanged value is sent again after this long (Gladys says "no recent value" after 48 h). */
 const HEARTBEAT_MS = 6 * 60 * 60 * 1000;
 
@@ -57,6 +61,9 @@ export class BydHub {
   reset() {
     this.reading = null;
     this.towersAt = undefined;
+    this.detailsRetryAt = undefined;
+    this.everReachable = false;
+    this.indexDrops = new Map();
     this.runtimes = [];
     this.lastDevices = null;
     this.lastIndex = new Map();
@@ -74,6 +81,11 @@ export class BydHub {
   /** A new configuration: a new BMU, maybe. */
   async configure(config) {
     const previous = this.client && `${this.client.host}:${this.client.port}`;
+    if (this.config && Boolean(this.config.cell_details) !== Boolean(config.cell_details)) {
+      // Details turned on again: measure at the next read, not 10 minutes later.
+      this.towersAt = undefined;
+      this.detailsRetryAt = undefined;
+    }
     this.config = config;
     const { target, error } = readTarget(config);
     this.configError = error;
@@ -111,9 +123,13 @@ export class BydHub {
    */
   refresh({ details = false } = {}) {
     if (!this.inFlight) {
-      this.inFlight = this.read({ details }).finally(() => {
-        this.inFlight = null;
+      const read = this.read({ details }).finally(() => {
+        // Only this read: a new configuration may have started another one.
+        if (this.inFlight === read) {
+          this.inFlight = null;
+        }
       });
+      this.inFlight = read;
     }
     return this.inFlight;
   }
@@ -121,6 +137,7 @@ export class BydHub {
   detailsDue() {
     return (
       Boolean(this.config?.cell_details) &&
+      (this.detailsRetryAt === undefined || this.now() >= this.detailsRetryAt) &&
       (this.towersAt === undefined || this.now() - this.towersAt >= DETAILS_PERIOD_MS)
     );
   }
@@ -130,7 +147,10 @@ export class BydHub {
     if (!client) {
       throw new Error('not configured');
     }
-    const withDetails = Boolean(this.config?.cell_details) && (details || this.detailsDue());
+    // Even when asked (a tower device just added), a failed measurement waits for its retry.
+    const retryOk = this.detailsRetryAt === undefined || this.now() >= this.detailsRetryAt;
+    const withDetails =
+      Boolean(this.config?.cell_details) && retryOk && (details || this.detailsDue());
     let reading;
     try {
       reading = await client.read({ details: withDetails });
@@ -146,7 +166,13 @@ export class BydHub {
     }
     if (reading.towers) {
       this.towersAt = this.now();
-    } else if (this.reading?.towers && this.config.cell_details) {
+      this.detailsRetryAt = undefined;
+      this.issues.ok('details', 'The towers measure their cells again');
+    } else if (reading.detailsError) {
+      this.detailsRetryAt = this.now() + DETAILS_RETRY_MS;
+      this.issues.fail('details', `Measuring the towers failed: ${reading.detailsError.message}`);
+    }
+    if (!reading.towers && this.reading?.towers && this.config.cell_details) {
       // Between two measurements, the towers keep their last values.
       reading.towers = this.reading.towers;
     }
@@ -356,10 +382,19 @@ export class BydHub {
   /** An index that reads 0 or goes down is a reading glitch: not published. */
   acceptIndex(externalId, value) {
     const previous = this.lastIndex.get(externalId);
-    if (value <= 0 || (previous !== undefined && value < previous)) {
-      logger.debug(`${externalId}: ${value} kWh ignored (last ${previous ?? 'none'})`);
+    if (value <= 0) {
       return false;
     }
+    if (previous !== undefined && value < previous) {
+      // A glitch passes; a drop that lasts is a counter reset (or a too high glitch before).
+      const drops = (this.indexDrops.get(externalId) ?? 0) + 1;
+      this.indexDrops.set(externalId, drops);
+      if (drops < INDEX_DROP_READS) {
+        logger.debug(`${externalId}: ${value} kWh ignored (last ${previous})`);
+        return false;
+      }
+    }
+    this.indexDrops.delete(externalId);
     this.lastIndex.set(externalId, value);
     return true;
   }
@@ -372,7 +407,10 @@ export class BydHub {
     }
     if (runtime.kind === 'tower' && !this.reading?.towers) {
       await this.refresh({ details: true }).catch(() => {});
-      return true;
+      if (!this.reading?.towers) {
+        // The read joined was one without the measurement.
+        await this.refresh({ details: true }).catch(() => {});
+      }
     }
     // The SDK forgot what it published for this device: everything goes again.
     await this.publishStates();
@@ -427,14 +465,16 @@ export class BydHub {
     }
     status.reachable = true;
     this.onChange();
-    if (wasLost) {
+    // "Answers again" only for a BMU that answered before (not a busy BMU at start-up).
+    if (wasLost && this.everReachable) {
       const battery = this.createdDevice(this.battery());
       if (battery) {
         this.fireTrigger(TRIGGERS.REACHABLE, battery, {});
       }
-    } else {
+    } else if (!this.everReachable) {
       logger.info(`${this.modelName()} answers (BMU ${this.reading.info.bmuFirmware})`);
     }
+    this.everReachable = true;
   }
 
   markFailure(err) {

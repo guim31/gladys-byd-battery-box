@@ -154,7 +154,7 @@ export function createBmuClient({
           });
           if (socket.destroyed) {
             clearTimeout(timer);
-            resolve();
+            setTimeout(resolve, t.reconnectMs);
             return;
           }
           socket.end();
@@ -169,7 +169,7 @@ export function createBmuClient({
 
     /**
      * @param {{ details?: boolean }} [options]
-     * @returns {Promise<{ info, status, type, towers: object[] | null }>}
+     * @returns {Promise<{ info, status, type, towers: object[] | null, detailsError?: Error }>}
      */
     async read({ details = false } = {}) {
       const session = await open();
@@ -179,16 +179,22 @@ export function createBmuClient({
         const type = decodeType(await session.request(REQUESTS.type), info);
         const reading = { info, status, type, towers: null };
         if (details && DETAILED_TYPES.includes(type.line)) {
-          reading.towers = [];
-          for (let tower = 1; tower <= Math.min(info.towers, MAX_TOWERS); tower += 1) {
-            await session.request(REQUESTS.startMeasure(tower));
-            await sleep(t.measureMs);
-            await session.request(REQUESTS.measureStatus);
-            const summary = await session.request(REQUESTS.measurePage);
-            for (let page = 1; page < MEASURE_PAGES; page += 1) {
-              await session.request(REQUESTS.measurePage);
+          // A failed measurement does not spoil the values already read.
+          try {
+            const towers = [];
+            for (let tower = 1; tower <= Math.min(info.towers, MAX_TOWERS); tower += 1) {
+              await session.request(REQUESTS.startMeasure(tower));
+              await sleep(t.measureMs);
+              await session.request(REQUESTS.measureStatus);
+              const summary = await session.request(REQUESTS.measurePage);
+              for (let page = 1; page < MEASURE_PAGES; page += 1) {
+                await session.request(REQUESTS.measurePage);
+              }
+              towers.push(decodeTower(summary, tower));
             }
-            reading.towers.push(decodeTower(summary, tower));
+            reading.towers = towers;
+          } catch (err) {
+            reading.detailsError = err;
           }
         }
         return reading;

@@ -300,7 +300,11 @@ GPL-3.0, lus seulement)
   (ioBroker : toutes les 60 lectures par défaut).
 - `should_poll: false` sans `poll_frequency` : le conteneur décide seul du rythme (30 s à 10 min).
 - Catégorie `battery-storage` : cœur ≥ 5.2.0 → `gladys_version >=5.2.0`.
-- Un index (énergie chargée/déchargée) à 0 ou en baisse n’est pas publié.
+- Un index (énergie chargée/déchargée) à 0 n’est jamais publié ; en baisse, il est ignoré, sauf s’il
+  reste plus bas 3 lectures de suite (remise à zéro du compteur).
+- Une mesure des tours qui échoue ne jette pas les valeurs déjà lues (`reading.detailsError`) ; nouvel
+  essai 2 min plus tard, même pour un appareil tour ajouté.
+- `bmu_reachable` ne part que pour une BMU qui a déjà répondu (pas pour une BMU occupée au démarrage).
 
 **Non vérifié faute de matériel** : tout le dialogue réel (délais, variantes de firmware), trames HVM et
 HVL (construites d’après la doc), mesure multi-tours, sens du mot d’état d’une tour.

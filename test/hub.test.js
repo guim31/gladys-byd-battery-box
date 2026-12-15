@@ -7,7 +7,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DETAILS_PERIOD_MS, TRIGGERS } from '../src/hub.js';
+import { DETAILS_PERIOD_MS, DETAILS_RETRY_MS, TRIGGERS } from '../src/hub.js';
 import { captureLogs, createWorld } from './helpers/world.js';
 import { capturedHvs, hvl, statusFrame, twoTowersHvs } from './fixtures/byd.js';
 
@@ -325,6 +325,73 @@ test('a failure that repeats is logged once, and its end once', async (t) => {
     const back = await captureLogs(t, () => world.app.poller.cycle({ force: true }));
     assert.equal(back.length, 1, back.join('\n'));
     assert.ok(![...failing, ...back].some((line) => line.includes(world.bmu.host)));
+  } finally {
+    await world.stop();
+  }
+});
+
+test('a failed tower measurement keeps the values read, and is tried again later', async () => {
+  let clock = 1_000_000;
+  const system = twoTowersHvs();
+  const world = await createWorld({
+    system,
+    faults: { startMeasure: 'exception' },
+    now: () => clock,
+  });
+  try {
+    assert.equal(world.fake.connectionStatus.connected, true);
+    assert.equal(world.state('soc'), 82, 'the battery values are there');
+    const measures = () => world.bmu.log.filter((entry) => entry === 'startMeasure(1)').length;
+    await world.app.poller.cycle({ force: true });
+    assert.equal(measures(), 1, 'not again at once');
+    delete world.bmu.faults.startMeasure;
+    clock += DETAILS_RETRY_MS;
+    await world.app.poller.cycle({ force: true });
+    assert.equal(measures(), 2);
+    assert.equal(world.state('soc', 1), 81.5);
+  } finally {
+    await world.stop();
+  }
+});
+
+test('a BMU busy at start-up is not "back" when it first answers', async () => {
+  const world = await createWorld({ system: capturedHvs(), faults: { info: 'close' } });
+  try {
+    await world.createDevices();
+    delete world.bmu.faults.info;
+    await world.app.poller.cycle({ force: true });
+    assert.equal(world.fake.connectionStatus.connected, true);
+    assert.deepEqual(world.fake.sceneEvents, []);
+  } finally {
+    await world.stop();
+  }
+});
+
+test('an index that stays lower three reads in a row is a counter reset: accepted', async () => {
+  const world = await createWorld({
+    system: capturedHvs(),
+    config: () => ({ cell_details: false }),
+  });
+  try {
+    world.bmu.system.status = statusFrame({ chargedKwh: 12.5, dischargedKwh: 499.6 });
+    for (let i = 0; i < 2; i += 1) {
+      await world.app.poller.cycle({ force: true });
+      assert.equal(world.state('charge_index'), 589.1);
+    }
+    await world.app.poller.cycle({ force: true });
+    assert.equal(world.state('charge_index'), 12.5);
+  } finally {
+    await world.stop();
+  }
+});
+
+test('details turned off then on: the towers measure at the next read', async () => {
+  const world = await createWorld({ system: twoTowersHvs() });
+  try {
+    const measures = () => world.bmu.log.filter((entry) => entry === 'startMeasure(1)').length;
+    await world.fake.configUpdated({ ...world.fake.config, cell_details: false });
+    await world.fake.configUpdated({ ...world.fake.config, cell_details: true });
+    assert.equal(measures(), 2);
   } finally {
     await world.stop();
   }

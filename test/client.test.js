@@ -94,8 +94,12 @@ test('a busy BMU: Modbus exception', async () => {
     await settle();
     assert.equal(bmu.open, 0, 'closed after a failure too');
   });
+  // A failed measurement keeps the values already read.
   await withBmu(twoTowersHvs(), { startMeasure: 'exception' }, async (bmu, client) => {
-    await assert.rejects(client.read({ details: true }), { code: 'exception' });
+    const reading = await client.read({ details: true });
+    assert.equal(reading.towers, null);
+    assert.equal(reading.detailsError.code, 'exception');
+    assert.equal(reading.status.soc, 82);
     assert.deepEqual(bmu.log, ['info', 'status', 'type', 'startMeasure(1)']);
   });
 });
